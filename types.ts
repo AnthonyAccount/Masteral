@@ -1,5 +1,3 @@
-// FIX: Removed self-import of `Subject` which caused a name conflict.
-
 export interface Subject {
   code: string;
   description: string;
@@ -45,12 +43,12 @@ export interface EnrollmentDetails {
 }
 
 export interface Student {
-  id: number;
+  id: string;
   studentIdNo: string;
   name: string;
   courseId: string;
   yearLevel: number;
-  sectionId?: number | null;
+  sectionId?: string | null;
 
   status: StudentStatus;
   grades: StudentGrade;
@@ -61,17 +59,17 @@ export interface Student {
 }
 
 export interface Section {
-  id: number;
+  id: string;
   name: string;
   courseId: string;
   yearLevel: number;
   capacity: number;
-  roomId?: number | null;
+  roomId?: string | null;
   isArchived?: boolean;
 }
 
 export interface Room {
-  id: number;
+  id: string;
   name:string;
   type: 'Lecture' | 'Laboratory' | 'Other';
   capacity: number;
@@ -79,14 +77,14 @@ export interface Room {
 }
 
 export interface ClassSchedule {
-  id: number;
-  sectionId: number;
+  id: string;
+  sectionId: string;
   subjectCode: string;
   instructorName: string;
   day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
   startTime: string; // "HH:MM" 24-hour format
   endTime: string;   // "HH:MM" 24-hour format
-  roomId: number;
+  roomId: string;
   schoolYear: string;
   semester: 'First Semester' | 'Second Semester';
 }
@@ -99,7 +97,7 @@ export enum UserRole {
 }
 
 export interface User {
-  id: number;
+  id: string;
   username: string;
   password?: string; // Should be hashed in a real app
   role: UserRole;

@@ -3,7 +3,7 @@ import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Dashboard from './views/Dashboard';
 import BaccalaureatePrograms from './views/StudentsList';
-import StudentDetail from './views/StudentDetail';
+import EnrollmentTrialForm from './views/StudentDetail'; // Renamed import for clarity
 import Welcome from './views/Welcome';
 import LandingPage from './views/LandingPage';
 import Prospectus from './views/Prospectus';
@@ -24,13 +24,14 @@ import GradeUploadModal from './components/GradeUploadModal';
 import FacultyScheduleList from './views/FacultyScheduleList';
 import FacultyDetailView from './views/FacultyDetailView';
 import UserManagement from './views/UserManagement';
-import { studentData as initialStudentData } from './data/studentData';
-import { initialUserData } from './data/userData';
-import { initialSectionData, initialRoomData } from './data/schedulingData';
-import { initialClassScheduleData } from './data/classScheduleData';
 import { Student, StudentStatus, EnrollmentDetails, Section, Room, ClassSchedule, Subject, StudentGrade, User } from './types';
 import { curriculumData } from './data/curriculumData';
 import { PrintIcon } from './components/icons';
+import { getUsers, updateUser, addUser } from './firestore/users';
+import { getRooms, updateRoom, addRoom, archiveRoom, restoreRoom } from './firestore/rooms';
+import { getSections, updateSection, addSection, archiveSection, restoreSection } from './firestore/sections';
+import { getSchedules, updateSchedule, addSchedule, deleteSchedule } from './firestore/schedules';
+import { getStudents, updateStudent, addStudent } from './firestore/students';
 
 interface RAFModalProps {
     isOpen: boolean;
@@ -198,11 +199,11 @@ const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [view, setView] = useState('welcome');
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
-  const [students, setStudents] = useState<Student[]>(initialStudentData);
-  const [users, setUsers] = useState<User[]>(initialUserData);
-  const [sections, setSections] = useState<Section[]>(initialSectionData);
-  const [rooms, setRooms] = useState<Room[]>(initialRoomData);
-  const [schedules, setSchedules] = useState<ClassSchedule[]>(initialClassScheduleData);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [schedules, setSchedules] = useState<ClassSchedule[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedInstructor, setSelectedInstructor] = useState<{name: string, schoolYear: string, semester: string} | null>(null);
   const [studentToEdit, setStudentToEdit] = useState<Student | null>(null);
@@ -216,7 +217,23 @@ const App: React.FC = () => {
   
   useEffect(() => {
     setHeaderTitle('');
+    fetchData();
   }, [view]);
+
+  const fetchData = async () => {
+    const [users, rooms, sections, schedules, students] = await Promise.all([
+        getUsers(),
+        getRooms(),
+        getSections(),
+        getSchedules(),
+        getStudents(),
+    ]);
+    setUsers(users);
+    setRooms(rooms);
+    setSections(sections);
+    setSchedules(schedules);
+    setStudents(students);
+  };
 
   const handleLoginSuccess = () => {
     setIsAuthenticated(true);
@@ -275,7 +292,8 @@ const App: React.FC = () => {
     setView('dashboard'); // fallback
   }, [selectedStudent]);
   
-  const handleSaveStudent = useCallback((updatedStudent: Student) => {
+  const handleSaveStudent = useCallback(async (updatedStudent: Student) => {
+    await updateStudent(updatedStudent.id, updatedStudent)
     setStudents(prevStudents => 
       prevStudents.map(s => s.id === updatedStudent.id ? updatedStudent : s)
     );
@@ -308,7 +326,8 @@ const App: React.FC = () => {
       setIsEditModalOpen(true);
   }, []);
 
-  const handleSaveEditedStudent = useCallback((updatedStudent: Student) => {
+  const handleSaveEditedStudent = useCallback(async (updatedStudent: Student) => {
+    await updateStudent(updatedStudent.id, updatedStudent)
     setStudents(prev => 
         prev.map(s => s.id === updatedStudent.id ? updatedStudent : s)
     );
@@ -322,7 +341,8 @@ const App: React.FC = () => {
     setIsEnrollmentModalOpen(true);
   }, []);
 
-  const handleSaveEnrollmentStatus = useCallback((studentId: number, status: string, details: EnrollmentDetails | null) => {
+  const handleSaveEnrollmentStatus = useCallback(async (studentId: string, status: string, details: EnrollmentDetails | null) => {
+    await updateStudent(studentId, { status, enrollmentDetails: details })
     setStudents(prev => 
         prev.map(s => {
             if (s.id === studentId) {
@@ -336,9 +356,9 @@ const App: React.FC = () => {
     alert('Student enrollment status has been updated.');
   }, []);
 
-  const handleSaveNewStudent = useCallback((newStudentData: Omit<Student, 'id'>) => {
+  const handleSaveNewStudent = useCallback(async (newStudentData: Omit<Student, 'id'>) => {
+    const newId = await addStudent(newStudentData);
     setStudents(prev => {
-        const newId = Math.max(...prev.map(s => s.id)) + 1;
         const studentIdNo = generateUniqueStudentId(prev);
         const newStudent = { ...newStudentData, id: newId, studentIdNo };
         return [...prev, newStudent];
@@ -355,7 +375,8 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const handleReEnrollStudent = useCallback((updatedStudent: Student) => {
+  const handleReEnrollStudent = useCallback(async (updatedStudent: Student) => {
+    await updateStudent(updatedStudent.id, updatedStudent);
     setStudents(prevStudents =>
       prevStudents.map(s => (s.id === updatedStudent.id ? updatedStudent : s))
     );
@@ -366,61 +387,64 @@ const App: React.FC = () => {
     }
   }, []);
   
-  const handleAddSection = useCallback((newSection: Omit<Section, 'id'>) => {
-    setSections(prev => {
-        const newId = prev.length > 0 ? Math.max(...prev.map(s => s.id)) + 1 : 1;
-        return [...prev, { ...newSection, id: newId, isArchived: false }];
-    });
+  const handleAddSection = useCallback(async (newSection: Omit<Section, 'id'>) => {
+    const newId = await addSection(newSection);
+    setSections(prev => [...prev, { ...newSection, id: newId, isArchived: false }]);
   }, []);
 
-  const handleUpdateSection = useCallback((updatedSection: Section) => {
+  const handleUpdateSection = useCallback(async (updatedSection: Section) => {
+    await updateSection(updatedSection.id, updatedSection);
     setSections(prev => prev.map(s => s.id === updatedSection.id ? updatedSection : s));
   }, []);
   
-  const handleArchiveSection = useCallback((sectionId: number) => {
+  const handleArchiveSection = useCallback(async (sectionId: string) => {
+    await archiveSection(sectionId);
     setSections(prev => prev.map(s => s.id === sectionId ? { ...s, isArchived: true } : s));
   }, []);
 
-  const handleRestoreSection = useCallback((sectionId: number) => {
+  const handleRestoreSection = useCallback(async (sectionId: string) => {
+    await restoreSection(sectionId);
     setSections(prev => prev.map(s => s.id === sectionId ? { ...s, isArchived: false } : s));
   }, []);
 
-  const handleAddRoom = useCallback((newRoom: Omit<Room, 'id'>) => {
-    setRooms(prev => {
-        const newId = prev.length > 0 ? Math.max(...prev.map(r => r.id)) + 1 : 1;
-        return [...prev, { ...newRoom, id: newId, isArchived: false }];
-    });
+  const handleAddRoom = useCallback(async (newRoom: Omit<Room, 'id'>) => {
+    const newId = await addRoom(newRoom);
+    setRooms(prev => [...prev, { ...newRoom, id: newId, isArchived: false }]);
     alert(`Room "${newRoom.name}" is added successfully!`);
   }, []);
 
-  const handleUpdateRoom = useCallback((updatedRoom: Room) => {
+  const handleUpdateRoom = useCallback(async (updatedRoom: Room) => {
+    await updateRoom(updatedRoom.id, updatedRoom);
     setRooms(prev => prev.map(r => r.id === updatedRoom.id ? updatedRoom : r));
   }, []);
   
-  const handleArchiveRoom = useCallback((roomId: number) => {
+  const handleArchiveRoom = useCallback(async (roomId: string) => {
+    await archiveRoom(roomId);
     setRooms(prev => prev.map(r => r.id === roomId ? { ...r, isArchived: true } : r));
   }, []);
 
-  const handleRestoreRoom = useCallback((roomId: number) => {
+  const handleRestoreRoom = useCallback(async (roomId: string) => {
+    await restoreRoom(roomId);
     setRooms(prev => prev.map(r => r.id === roomId ? { ...r, isArchived: false } : r));
   }, []);
 
-  const handleAddSchedule = useCallback((newSchedule: Omit<ClassSchedule, 'id'>) => {
-    setSchedules(prev => {
-        const newId = prev.length > 0 ? Math.max(...prev.map(s => s.id)) + 1 : 1;
-        return [...prev, { ...newSchedule, id: newId }];
-    });
+  const handleAddSchedule = useCallback(async (newSchedule: Omit<ClassSchedule, 'id'>) => {
+    const newId = await addSchedule(newSchedule);
+    setSchedules(prev => [...prev, { ...newSchedule, id: newId }]);
   }, []);
 
-  const handleUpdateSchedule = useCallback((updatedSchedule: ClassSchedule) => {
+  const handleUpdateSchedule = useCallback(async (updatedSchedule: ClassSchedule) => {
+      await updateSchedule(updatedSchedule.id, updatedSchedule);
       setSchedules(prev => prev.map(s => s.id === updatedSchedule.id ? updatedSchedule : s));
   }, []);
 
-  const handleDeleteSchedule = useCallback((scheduleId: number) => {
+  const handleDeleteSchedule = useCallback(async (scheduleId: string) => {
+      await deleteSchedule(scheduleId);
       setSchedules(prev => prev.filter(s => s.id !== scheduleId));
   }, []);
 
-  const handleUpdateGrades = useCallback((gradesToUpdate: { studentId: number; subjectCode: string; grade: number | null }[]) => {
+  const handleUpdateGrades = useCallback(async (gradesToUpdate: { studentId: string; subjectCode: string; grade: number | null }[]) => {
+    await Promise.all(gradesToUpdate.map(({studentId, subjectCode, grade}) => updateStudent(studentId, { grades: { [subjectCode]: grade } })));
     setStudents(prevStudents => {
         const studentsCopy = [...prevStudents];
         gradesToUpdate.forEach(({ studentId, subjectCode, grade }) => {
@@ -445,20 +469,19 @@ const App: React.FC = () => {
     });
   }, []);
 
-  const handleAddUser = useCallback((newUser: Omit<User, 'id'>) => {
-    setUsers(prev => {
-        const newId = Math.max(...prev.map(u => u.id)) + 1;
-        return [...prev, { ...newUser, id: newId }];
-    });
+  const handleAddUser = useCallback(async (newUser: Omit<User, 'id'>) => {
+    const newId = await addUser(newUser);
+    setUsers(prev => [...prev, { ...newUser, id: newId }]);
   }, []);
 
-  const handleUpdateUser = useCallback((updatedUser: User) => {
+  const handleUpdateUser = useCallback(async (updatedUser: User) => {
+      await updateUser(updatedUser.id, updatedUser);
       setUsers(prev => prev.map(u => u.id === updatedUser.id ? updatedUser : u));
   }, []);
 
   const renderView = () => {
     if(selectedStudent && view === 'studentDetail') {
-        return <StudentDetail student={selectedStudent} onBack={handleBackToList} onSave={handleSaveStudent} />;
+        return <EnrollmentTrialForm student={selectedStudent} onBack={handleBackToList} onSave={handleSaveStudent} />;
     }
     if (selectedStudent && view === 'studentGradesView') {
         return <StudentGradesView student={selectedStudent} onBack={handleBackToList} />;

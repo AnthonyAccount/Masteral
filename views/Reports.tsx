@@ -73,9 +73,9 @@ const DeansListReport: React.FC<{ students: Student[], filters: any }> = ({ stud
             .map(student => {
                 const subjectsForTerm = getSubjectsForTerm(student.courseId, student.yearLevel, filters.term);
                 const { gwa, totalUnits, hasFailingGrade } = calculateTermGWA(student, subjectsForTerm);
-                
+
                 const meetsCriteria = gwa !== null && gwa <= 1.75 && !hasFailingGrade && totalUnits >= 15;
-                
+
                 return meetsCriteria ? { ...student, gwa } : null;
             })
             .filter((s): s is Student & { gwa: number } => s !== null)
@@ -144,7 +144,8 @@ const TopPerformersReport: React.FC<{ students: Student[], filters: any }> = ({ 
                         </tr>
                     ))}
                 </tbody>
-             {topPerformers.length === 0 && <p className="text-center p-8 text-gray-500">No student data available for the selected criteria.</p>}
+            </table>
+            {topPerformers.length === 0 && <p className="text-center p-8 text-gray-500">No student data available for the selected criteria.</p>}
         </ReportWrapper>
     );
 };
@@ -155,25 +156,25 @@ const SubjectPerformanceReport: React.FC<{ students: Student[], filters: any }> 
         if (!curriculum) return [];
 
         const studentsInProgram = students.filter(s => s.courseId === filters.program && s.enrollmentDetails?.schoolYear === filters.schoolYear && s.enrollmentDetails?.semester === filters.term);
-        
+
         const allSubjectsForProgram = curriculum.years.flatMap(y => y.semesters)
             .filter(s => s.name === filters.term)
             .flatMap(s => s.subjects);
-            
+
         return allSubjectsForProgram.map(subject => {
             let enrollees = 0;
             let passers = 0;
             let failures = 0;
             let totalGwa = 0;
 
-            for(const student of studentsInProgram) {
-                 const grade = student.grades[subject.code];
-                 if (typeof grade === 'number') {
-                     enrollees++;
-                     totalGwa += grade;
-                     if(grade <= 3.0) passers++;
-                     else failures++;
-                 }
+            for (const student of studentsInProgram) {
+                const grade = student.grades[subject.code];
+                if (typeof grade === 'number') {
+                    enrollees++;
+                    totalGwa += grade;
+                    if (grade <= 3.0) passers++;
+                    else failures++;
+                }
             }
 
             return {
@@ -187,10 +188,10 @@ const SubjectPerformanceReport: React.FC<{ students: Student[], filters: any }> 
         });
 
     }, [students, filters]);
-    
+
     return (
         <ReportWrapper title="Academic Performance Summary by Subject" printId="subject-perf-printable">
-             <table className="w-full text-sm text-left">
+            <table className="w-full text-sm text-left">
                 <thead className="bg-gray-100 text-gray-700 uppercase text-xs">
                     <tr>
                         <th className="px-4 py-3 font-semibold">Subject</th>
@@ -214,7 +215,7 @@ const SubjectPerformanceReport: React.FC<{ students: Student[], filters: any }> 
                     ))}
                 </tbody>
             </table>
-             {subjectPerformance.length === 0 && <p className="text-center p-8 text-gray-500">Please select a program to see the subject performance summary.</p>}
+            {subjectPerformance.length === 0 && <p className="text-center p-8 text-gray-500">Please select a program to see the subject performance summary.</p>}
         </ReportWrapper>
     );
 };
@@ -222,7 +223,7 @@ const SubjectPerformanceReport: React.FC<{ students: Student[], filters: any }> 
 const StudentRecordReport: React.FC<{ students: Student[], studentId: number }> = ({ students, studentId }) => {
     const student = students.find(s => s.id === studentId);
     const curriculum = student ? curriculumData.find(c => c.courseId === student.courseId) : null;
-    
+
     if (!student || !curriculum) {
         return <p className="text-center p-8 text-gray-500">Could not find student or curriculum data.</p>;
     }
@@ -364,14 +365,14 @@ const Reports: React.FC<{ students: Student[] }> = ({ students }) => {
         setFilters(prev => ({ ...prev, [e.target.name]: e.target.value }));
         setShowReport(false);
     };
-    
+
     const handleTabChange = (tab: string) => {
         setActiveTab(tab);
-        if(tab === 'subjectPerformance' && filters.program === 'ALL') {
-            setFilters(prev => ({...prev, program: programOptions.find(p => p !== 'ALL') || 'ALL'}));
+        if (tab === 'subjectPerformance' && filters.program === 'ALL') {
+            setFilters(prev => ({ ...prev, program: programOptions.find(p => p !== 'ALL') || 'ALL' }));
         }
         if (tab !== 'studentRecord') {
-            setFilters(prev => ({...prev, studentId: ''}));
+            setFilters(prev => ({ ...prev, studentId: '' }));
         }
         setShowReport(false);
     };
@@ -381,7 +382,7 @@ const Reports: React.FC<{ students: Student[] }> = ({ students }) => {
     }, [students]);
 
     const studentOptions = useMemo(() => {
-        return students.slice().sort((a,b) => a.name.localeCompare(b.name));
+        return students.slice().sort((a, b) => a.name.localeCompare(b.name));
     }, [students]);
 
 
@@ -401,11 +402,10 @@ const Reports: React.FC<{ students: Student[] }> = ({ students }) => {
                             <button
                                 key={key}
                                 onClick={() => handleTabChange(key)}
-                                className={`px-4 sm:px-5 py-2 text-sm font-bold rounded-lg transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-400 whitespace-nowrap ${
-                                    activeTab === key
-                                    ? 'bg-white text-blue-800 shadow-md'
-                                    : 'text-gray-600 hover:bg-blue-100 hover:text-blue-800'
-                                }`}
+                                className={`px-4 sm:px-5 py-2 text-sm font-bold rounded-lg transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-400 whitespace-nowrap ${activeTab === key
+                                        ? 'bg-white text-blue-800 shadow-md'
+                                        : 'text-gray-600 hover:bg-blue-100 hover:text-blue-800'
+                                    }`}
                             >
                                 {name}
                             </button>
@@ -414,20 +414,20 @@ const Reports: React.FC<{ students: Student[] }> = ({ students }) => {
                 </div>
 
                 {activeTab === 'studentRecord' ? (
-                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                         <div className="md:col-span-3">
-                           <label className="block text-sm font-medium text-gray-700 mb-1">Select Student</label>
-                           <select name="studentId" value={filters.studentId} onChange={handleFilterChange} className="w-full py-2.5 px-4 text-gray-900 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
-                               <option value="">-- Choose a student --</option>
-                               {studentOptions.map(s => <option key={s.id} value={s.id}>{s.name} ({s.studentIdNo})</option>)}
-                           </select>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Select Student</label>
+                            <select name="studentId" value={filters.studentId} onChange={handleFilterChange} className="w-full py-2.5 px-4 text-gray-900 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors">
+                                <option value="">-- Choose a student --</option>
+                                {studentOptions.map(s => <option key={s.id} value={s.id}>{s.name} ({s.studentIdNo})</option>)}
+                            </select>
                         </div>
                         <div className="md:col-span-1">
-                           <button onClick={handleGenerate} className="w-full px-4 py-2.5 bg-yellow-400 text-blue-900 font-bold rounded-lg hover:bg-yellow-500 transition-transform transform hover:scale-105 shadow-md">
-                               Generate Report
-                           </button>
+                            <button onClick={handleGenerate} className="w-full px-4 py-2.5 bg-yellow-400 text-blue-900 font-bold rounded-lg hover:bg-yellow-500 transition-transform transform hover:scale-105 shadow-md">
+                                Generate Report
+                            </button>
                         </div>
-                     </div>
+                    </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                         <div>
@@ -455,7 +455,7 @@ const Reports: React.FC<{ students: Student[] }> = ({ students }) => {
                                 </select>
                             </div>
                         )}
-                        <div className={ (activeTab === 'topPerformers' || activeTab === 'subjectPerformance') ? 'md:col-span-1' : 'md:col-span-1 md:col-start-4'}>
+                        <div className={(activeTab === 'topPerformers' || activeTab === 'subjectPerformance') ? 'md:col-span-1' : 'md:col-span-1 md:col-start-4'}>
                             <button onClick={handleGenerate} className="w-full px-4 py-2.5 bg-yellow-400 text-blue-900 font-bold rounded-lg hover:bg-yellow-500 transition-transform transform hover:scale-105 shadow-md">
                                 Generate Report
                             </button>
@@ -463,9 +463,9 @@ const Reports: React.FC<{ students: Student[] }> = ({ students }) => {
                     </div>
                 )}
             </div>
-            
+
             {!showReport && (
-                 <div className="text-center py-16 bg-white rounded-xl shadow-lg mt-6">
+                <div className="text-center py-16 bg-white rounded-xl shadow-lg mt-6">
                     <ReportsIcon className="mx-auto h-12 w-12 text-gray-400" />
                     <h3 className="mt-2 text-lg font-semibold text-gray-900">Generate a Report</h3>
                     <p className="mt-1 text-sm text-gray-500">
@@ -476,7 +476,7 @@ const Reports: React.FC<{ students: Student[] }> = ({ students }) => {
                     </p>
                 </div>
             )}
-            
+
             {showReport && (
                 <>
                     {activeTab === 'deansList' && <DeansListReport students={students} filters={filters} />}

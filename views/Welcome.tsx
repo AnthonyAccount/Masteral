@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
+import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import { STILogo } from '../components/icons';
-import { User } from '../types';
 
 const UserIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -17,28 +17,28 @@ const LockIcon = () => (
 interface WelcomeProps {
     onLoginSuccess: () => void;
     onGoToLandingPage: () => void;
-    users: User[];
 }
 
-const Welcome: React.FC<WelcomeProps> = ({ onLoginSuccess, onGoToLandingPage, users }) => {
+const Welcome: React.FC<WelcomeProps> = ({ onLoginSuccess, onGoToLandingPage }) => {
     const [isSignInActive, setIsSignInActive] = useState(true);
-    const [username, setUsername] = useState('');
+    const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
 
-    const handleLogin = (e: React.FormEvent) => {
+    const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
-        const user = users.find(u => u.username === username && u.password === password);
-
-        if (user) {
-            if (user.isActive) {
-                setError('');
-                onLoginSuccess();
+        const auth = getAuth();
+        try {
+            await signInWithEmailAndPassword(auth, email, password);
+            setError('');
+            onLoginSuccess();
+        } catch (error: any) {
+            if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+                setError('Invalid email or password.');
             } else {
-                setError('This user account is inactive.');
+                setError('An error occurred during login.');
+                console.error('Firebase authentication error:', error);
             }
-        } else {
-            setError('Invalid username or password.');
         }
     };
 
@@ -59,7 +59,7 @@ const Welcome: React.FC<WelcomeProps> = ({ onLoginSuccess, onGoToLandingPage, us
                          <form className="space-y-4" onSubmit={handleLogin}>
                             <div className="relative">
                               <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none"><UserIcon /></span>
-                              <input id="username" type="text" value={username} onChange={(e) => setUsername(e.target.value)} className="w-full p-3 pl-10 text-gray-900 bg-gray-100 border border-transparent rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Username" required />
+                              <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-3 pl-10 text-gray-900 bg-gray-100 border border-transparent rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Email" required />
                             </div>
                             <div className="relative">
                               <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none"><LockIcon /></span>
